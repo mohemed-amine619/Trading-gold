@@ -2543,7 +2543,55 @@ def _score_direction(ai_direction: int, ai_conf: float,
     if scalp and cfg.get("scalp_enabled", True) and _scalp_support is not None:
         scalp_share = _scalp_support(scalp, direction)
         if scalp_share is not None:
-            scalp_w = max(0.0, float(cfg.get("scalp_weight", 15.0)))
+            # Auto-strategy weighting: dynamically adjust weight based on proven strategies
+            # Count proven strategies and total edge from scalp votes
+            proven_count = 0
+            total_edge = 0.0
+            if hasattr(scalp, 'votes') and scalp.votes:
+                for v in scalp.votes:
+                    if getattr(v, 'proven', False):
+                        proven_count += 1
+                    if hasattr(v, 'edge') and v.edge is not None:
+                        total_edge += abs(v.edge)
+            # Base weight from config
+            base_weight = max(0.0, float(cfg.get("scalp_weight", 15.0)))
+            # Auto-scale: 1.0 base, +0.5 per proven strategy, +0.5 per 0.5 edge magnitude
+            strategy_bonus = min(2.0, proven_count * 0.5)
+            edge_bonus = min(2.0, total_edge * 2.0)
+            # Strategy group weights
+            group_weights = {
+                "price_action": 1.0,
+                "smc": 1.2,
+                "ict": 1.2,
+                "indicators": 0.9,
+                "session": 0.8,
+                "volume": 0.9,
+                "events": 0.5,
+            }
+            # Group bonus: each proven strategy contributes its group's multiplier * 0.1
+            group_bonus = 0.0
+            if hasattr(scalp, 'votes') and scalp.votes:
+                for v in scalp.votes:
+                    if getattr(v, 'proven', False):
+                        strat_name = getattr(v, 'name', '')
+                        group = "price_action"
+                        if "smc" in strat_name.lower() or "ict" in strat_name.lower():
+                            group = "smc"
+                        elif "indicator" in strat_name.lower():
+                            group = "indicators"
+                        elif "session" in strat_name.lower():
+                            group = "session"
+                        elif "volume" in strat_name.lower():
+                            group = "volume"
+                        elif "event" in strat_name.lower():
+                            group = "events"
+                        group_bonus += group_weights.get(group, 1.0) * 0.1
+            # Combined weight
+            scalp_w = base_weight * (1.0 + strategy_bonus + edge_bonus + group_bonus)
+            # Cap at reasonable maximum
+            scalp_w = min(scalp_w, 40.0)
+            # Floor at minimum weight
+            scalp_w = max(scalp_w, 5.0)
     nn_w = 0.0
     if (nn is not None and getattr(nn, "direction", 0) != 0 and cfg.get("nn_enabled", True)):
         nn_w = max(0.0, float(cfg.get("nn_weight", 15.0)))
