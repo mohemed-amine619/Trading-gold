@@ -3179,12 +3179,17 @@ class StandaloneAIBot:
                 return False
             self.start_balance = acc.balance if acc else 0.0
             current_equity     = acc.equity  if acc else 0.0
-            self.daily_start   = current_equity
             self.daily_date    = date.today()
+            # Restore persisted risk state FIRST so the daily guard remembers
+            # the previous day's start equity, trade count, cooldown, etc.
+            # Only if no same-day state exists will daily_start fall back to
+            # current_equity below.
+            self._restore_risk_state(current_equity)
             # A restart must not re-arm today's loss budget or forget a
             # loss-streak cooldown. Same-day state wins; a stale day rolls
             # over naturally on the next _daily_dd_ok() call.
-            self._restore_risk_state(self.daily_start)
+            if self.daily_start <= 0:
+                self.daily_start = current_equity
             # A deposit raises equity without a trade. With a flat account and
             # no trades today it can only be external cash, so rebase the daily
             # baseline: otherwise equity - daily_start looks like profit and
