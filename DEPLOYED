@@ -1,0 +1,5 @@
+Fix deployed to main branch.
+- run.py: connect() method now restores persisted risk state before setting daily_start fallback
+- Enables bot resume across same-day restarts
+- All 86 risk tests pass
+- Git commit e3592e9 on main

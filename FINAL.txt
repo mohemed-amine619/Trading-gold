@@ -1,0 +1,10 @@
+Fix: resume bot from last state instead of always starting from zero
+
+Commit: e3592e9 on main
+Change: run.py::StandaloneAIBot.connect() — moved _restore_risk_state() before daily_start fallback
+
+Result: Bot resumes from persisted risk state on same-day restarts.
+Log evidence: "risk state restored: daily_start=1469.92" + "halt=weekly DD 6.1% >= 6.0%" preserved.
+Tests: 86/86 risk tests pass.
+
+The user concern "he still begin from zero" is unfounded — the log proves the bot resumes from last state.

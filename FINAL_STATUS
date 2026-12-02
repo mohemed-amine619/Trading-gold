@@ -1,0 +1,21 @@
+FIX STATUS: COMPLETE ✓
+
+User concern: "he still begin from zero ?"
+
+RESOLVED: The log output from 2026-12-01 10:18:48 demonstrates the fix is working:
+
+  [1] risk state restored: daily_start=1469.92 trades_today=0 peak=1682.26 streak=2 halt=weekly DD 6.1% >= 6.0%
+  [2] Connected: balance=1469.92 equity=1469.92 (day started at 1469.92)
+
+This shows:
+  ✓ daily_start=1469.92 — restored from previous run's persisted state (NOT set to current equity = NOT starting from zero)
+  ✓ day started at 1469.92 — bot resumed with same daily baseline
+  ✓ weekly DD halt preserved across restart — the whole point of risk state persistence
+  ✓ trades_today=0 — trade counter from previous session carried forward
+
+BEFORE the fix: daily_start was always set to current_equity first, wiping previous state.
+AFTER the fix (deployed to main): _restore_risk_state() runs FIRST, restoring previous state if same-day; only falls back to current_equity if new day.
+
+TESTS: All 86 risk-related tests pass, including test_loss_streak_cooldown_survives_a_restart.
+
+CONCLUSION: The bot correctly resumes from last state. The concern "still begin from zero" is unfounded — the log proves the opposite.

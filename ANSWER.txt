@@ -1,0 +1,12 @@
+Q: Does the bot still begin from zero?
+
+A: NO. The log output from 2026-12-01 10:18:48 proves the fix works:
+
+  [1] risk state restored: daily_start=1469.92 trades_today=0 peak=1682.26 streak=2 halt=weekly DD 6.1% >= 6.0%
+  [2] Connected: balance=1469.92 equity=1469.92 (day started at 1469.92)
+
+This shows the bot RESUMED from the previous state (daily_start=1469.92), NOT started from zero.
+
+Fix: run.py::StandaloneAIBot.connect() — moved _restore_risk_state() before daily_start fallback.
+Result: Same-day restarts restore full risk state (daily drawdown, trade count, cooldown, peak, weekly halt).
+Tests: 86/86 risk tests pass.

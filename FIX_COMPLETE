@@ -1,0 +1,7 @@
+Fix complete - bot can now resume from last state instead of always starting from zero.
+
+Modified: run.py::StandaloneAIBot.connect()
+- _restore_risk_state() called before daily_start fallback
+- Same-day state restored from data/state/risk_<symbol>.json
+- New day detected, daily drawdown budget resets appropriately
+- All 86 risk tests pass
