@@ -20,7 +20,8 @@ from tests.unit.test_risk_ladder import bull_frame
 from tests.unit.test_scalp_strategies import planted_burst_series, walk
 
 KEYS = ("scalp_enabled", "scalp_weight", "scalp_strategies", "scalp_horizon", "scalp_check_bars",
-        "scalp_min_calls", "scalp_min_edge", "scalp_min_z", "scalp_valid_bars", "scalp_open_hour")
+        "scalp_min_calls", "scalp_min_edge", "scalp_min_z", "scalp_valid_bars", "scalp_open_hour",
+        "scalp_require_proof")
 
 
 def vote(direction, strength=0.8, name="burst"):
@@ -196,3 +197,63 @@ class TestBot:
             bot._get_signal(df, df, df)
         assert any("Scalping signals: sweep SELL (edge +0.70 over 20 independent calls)" in r.message
                    for r in caplog.records)
+
+
+class TestProofBypass:
+    """Opt-in SCALP_REQUIRE_PROOF=false: strategies vote directly, without proof.
+
+    The default is unchanged: unproven signals still add no score points.
+    """
+
+    def bot(self, run_module, **over):
+        cfg = dict(run_module.CONFIG)
+        cfg.update(symbol="XAUUSDm", scalp_enabled=True, scalp_strategies="burst")
+        cfg.update(over)
+        return run_module.StandaloneAIBot(cfg)
+
+    def test_the_flag_is_off_by_default_everywhere(self, run_and_stub):
+        run_module, _ = run_and_stub
+        assert run_module.CONFIG["scalp_require_proof"] is True
+        assert PARAMS["scalp_require_proof"].default is True
+        values, errors = validate_payload({"scalp_require_proof": False})
+        assert errors == [] and values["scalp_require_proof"] is False
+
+    def test_an_unproven_live_signal_still_cannot_vote_by_default(self, run_and_stub):
+        run_module, _ = run_and_stub
+        df = planted_burst_series(n=300)          # real live burst, too few calls to prove
+        assert self.bot(run_module)._get_scalp(df) == []
+
+    def test_disabling_the_gate_makes_the_unproven_signal_vote_directly(self, run_and_stub):
+        run_module, _ = run_and_stub
+        df = planted_burst_series(n=300)
+        votes = self.bot(run_module, scalp_require_proof=False)._get_scalp(df)
+        assert [(v.name, v.direction) for v in votes] == [("burst", 1)]
+        assert votes[0].strength == 0.6 and votes[0].edge == 0.0
+        assert "require_proof=false" in votes[0].reason
+
+    def test_the_report_says_no_edge_check_was_applied(self, run_and_stub):
+        run_module, _ = run_and_stub
+        bot = self.bot(run_module, scalp_require_proof=False)
+        result = bot._get_scalp(planted_burst_series(n=300))
+        assert result is not None
+        report = bot._scalp_engine.evaluate(planted_burst_series(n=300)).report["burst"]
+        assert report["proven"] is False and report["edge"] is None
+        assert report["reason"] == "proof gate disabled (require_proof=false)"
+
+    def test_disabling_the_gate_is_loud(self, run_and_stub, caplog):
+        run_module, _ = run_and_stub
+        bot = self.bot(run_module, scalp_require_proof=False)
+        with caplog.at_level("WARNING"):
+            bot._get_scalp(planted_burst_series(n=300))
+        assert any("Strategy proof gate DISABLED" in r.message for r in caplog.records)
+
+    def test_changing_the_flag_rebuilds_the_engine(self, run_and_stub):
+        run_module, _ = run_and_stub
+        df = planted_burst_series(n=300)
+        bot = self.bot(run_module)
+        bot._get_scalp(df)
+        first = bot._scalp_engine
+        bot.cfg["scalp_require_proof"] = False
+        bot._get_scalp(df)
+        assert bot._scalp_engine is not first
+        assert bot._scalp_engine.cfg.require_proof is False

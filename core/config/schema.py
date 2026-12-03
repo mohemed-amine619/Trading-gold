@@ -137,14 +137,15 @@ _add(_p("dry_run", "Paper mode (no real orders)", "Instrument", "bool", True,
 _add(_p("risk_per_trade", "Risk per trade", "Risk", "float", 0.01, 0.001, 0.05, 0.001,
         env="RISK_PER_TRADE", percent=True,
         help="Fraction of equity risked if the stop is hit (0.01 = 1%)."))
-_add(_p("max_daily_dd", "Max daily drawdown", "Risk", "float", 0.03, 0.005, 0.20, 0.005,
+_add(_p("max_daily_dd", "Max daily drawdown", "Risk", "float", 0.03, 0.0, 0.20, 0.005,
         env="MAX_DAILY_DD", percent=True,
-        help="Hard stop for the day when equity falls this far below the day's start."))
-_add(_p("max_weekly_dd", "Max weekly drawdown", "Risk", "float", 0.08, 0.01, 0.40, 0.01,
-        env="MAX_WEEKLY_DD", percent=True))
-_add(_p("max_total_dd", "Max total drawdown", "Risk", "float", 0.20, 0.02, 0.60, 0.01,
+        help="Hard stop for the day when equity falls this far below the day's start. 0 disables it."))
+_add(_p("max_weekly_dd", "Max weekly drawdown", "Risk", "float", 0.08, 0.0, 0.40, 0.01,
+        env="MAX_WEEKLY_DD", percent=True,
+        help="Hard stop for the week when equity falls this far below the week's start. 0 disables it."))
+_add(_p("max_total_dd", "Max total drawdown", "Risk", "float", 0.20, 0.0, 0.60, 0.01,
         env="MAX_TOTAL_DD", percent=True,
-        help="Drawdown from the equity peak that stops the bot entirely."))
+        help="Drawdown from the equity peak that stops the bot entirely. 0 disables it."))
 _add(_p("max_open_pos", "Max open positions", "Risk", "int", 3, 1, 20, 1,
         env="MAX_OPEN_POS"))
 _add(_p("max_pos_per_symbol", "Max positions per symbol", "Risk", "int", 1, 1, 20, 1,
@@ -429,6 +430,9 @@ _add(_p("scalp_open_hour", "Scalping: opening-range hour (data clock)", "Strateg
 _add(_p("scalp_auto_z", "Strategies: auto significance", "Strategies", "bool", True,
         env="SCALP_AUTO_Z",
         help="Raise the significance bar with the number of strategies tested at once (about 3.5 sigma for the full library), so the chance that ANY strategy proves itself by luck stays near 2.5%. Turning it off with many strategies lets noise vote."))
+_add(_p("scalp_require_proof", "Strategies: require historical proof", "Strategies", "bool", True,
+        env="SCALP_REQUIRE_PROOF",
+        help="On (default): a strategy votes only after its recent replay shows a statistically clear edge. Off: every library strategy votes directly on its live signal with no edge check. This bypasses the only filter on 100+ unproven signals and can change real orders."))
 _add(_p("scalp_server_utc_offset", "Strategies: data clock vs UTC (hours)", "Strategies", "float", 0.0, -12.0, 14.0, 0.5,
         env="SCALP_SERVER_UTC_OFFSET",
         help="Hours the broker's chart clock is ahead of UTC, for the New York session strategies (kill zones, opens, macros, Silver Bullet). Exness = 0; many brokers use 2 (winter) / 3 (summer)."))
@@ -653,7 +657,7 @@ def validate_payload(payload: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]
 
     risk = _get("risk_per_trade")
     daily = _get("max_daily_dd")
-    if risk is not None and daily is not None and risk >= daily:
+    if risk is not None and daily is not None and daily > 0 and risk >= daily:
         errors.append(
             f"risk_per_trade ({risk}) must be smaller than max_daily_dd ({daily})"
         )

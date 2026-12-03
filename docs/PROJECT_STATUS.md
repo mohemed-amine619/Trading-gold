@@ -962,6 +962,26 @@ encoded the defect, so they were corrected to the real values rather than
 weakened. Three of my own new test premises were also wrong on first run and
 were corrected against verified behaviour.
 
+## 4.2 STRATEGY PROOF BYPASS (opt-in, 2026-12-03)
+
+`SCALP_REQUIRE_PROOF=false` (dashboard: "Strategies: require historical
+proof") makes every library strategy vote directly on its newest live signal
+with neutral strength 0.6 and **no** historical edge check. The proof report
+records `reason: "proof gate disabled (require_proof=false)"`, and a WARNING
+is logged at engine build time. Default is `true`: unproven signals still add
+no score points, as before.
+
+This exists because the full library runs 118 strategies at once; Bonferroni
+auto-Z raises the bar to ~3.52 sigma, so `proven: none` was the normal state.
+It is a deliberate bypass of the only statistical filter on those signals:
+expect far more entries, mostly from untested rules. Use paper mode first.
+The bypass votes carry `edge=0`, so the auto-weight edge bonus stays at zero;
+the component still uses the configured `scalp_weight` (15 pts by default).
+
+Wiring: `ScalpConfig.require_proof` (`core/strategy/scalp.py`), `_SCALP_KEYS`
+and `CONFIG` (`run.py`), `core/config/schema.py`. Pinned by
+`tests/unit/test_scalp_integration.py::TestProofBypass`.
+
 ## 5. NEXT TASKS (prioritized)
 1. **Build the Windows MT5 bridge** per `docs/MT5_WINDOWS_BRIDGE.md`, starting read-only (endpoints 1–11), defaulting to no order submission. **Blocked on VM console access.**
 2. **Execution safety (P6):** idempotency keys, explicit execution states incl. *unknown*, and reconciliation on timeout instead of blind retry.

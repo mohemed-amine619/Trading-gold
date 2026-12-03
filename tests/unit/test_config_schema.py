@@ -167,6 +167,19 @@ def test_risk_must_be_below_daily_drawdown_cap():
     assert any("must be smaller" in e for e in errors)
 
 
+def test_zero_drawdown_caps_are_accepted_as_the_off_switch():
+    """0 is the documented "no drawdown stop" value: the dashboard must be able
+    to save the same state the bot runs from .env, and the risk-per-trade
+    ordering check is meaningless when the daily cap is disabled."""
+    values, errors = validate_payload(
+        {"risk_per_trade": 0.05, "max_daily_dd": 0, "max_weekly_dd": 0, "max_total_dd": 0}
+    )
+    assert errors == []
+    assert values["max_daily_dd"] == 0.0
+    assert values["max_weekly_dd"] == 0.0
+    assert values["max_total_dd"] == 0.0
+
+
 def test_risk_scale_bounds_are_ordered():
     _, errors = validate_payload({"min_risk_scale": 0.9, "max_risk_scale": 0.5})
     assert any("must not exceed" in e for e in errors)

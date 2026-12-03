@@ -71,6 +71,11 @@ class ScalpConfig:
     server_utc_offset: float = 0.0  # hours the data clock is ahead of UTC (Exness: 0)
     auto_z: bool = False          # raise min_z for the number of strategies tested at once
     family_alpha: float = 0.025   # with auto_z: chance that ANY strategy proves itself by luck
+    # Opt-in: let every library strategy vote on its live signal without the
+    # historical proof gate. Default True (proof required). Turning it off
+    # removes the only edge check on 100+ signals, so it is a deliberate,
+    # explicit choice, never a fallback.
+    require_proof: bool = True
     events: Tuple = ()            # ((utc datetime, title), ...) for the news strategies
 
 
@@ -434,8 +439,27 @@ class ScalpEngine:
         if key == self._cache_key and self._cache is not None:
             return self._cache
         sigs = self.signals(df)
-        outcomes = self.outcomes(df)
         n = len(df)
+        if not c.require_proof:
+            # Explicit opt-out of the proof gate: every strategy with a live
+            # signal votes directly, with a neutral 0.6 strength and no edge
+            # bonus. The report still records what each signal was, and says
+            # plainly that no historical check was applied.
+            for name, sig in sigs.items():
+                live = [t for t in range(max(0, n - c.valid_bars), n) if sig[t] != 0]
+                proof = {
+                    "proven": False, "edge": None, "calls": 0, "n_independent": 0,
+                    "required": None, "reason": "proof gate disabled (require_proof=false)",
+                    "live": int(sig[live[-1]]) if live else 0,
+                }
+                result.report[name] = proof
+                if live:
+                    result.votes.append(ScalpVote(
+                        name, int(sig[live[-1]]), 0.6, 0.0, 0,
+                        reason="unproven (require_proof=false)"))
+            self._cache_key, self._cache = key, result
+            return result
+        outcomes = self.outcomes(df)
         for name, sig in sigs.items():
             proof = prove(sig, outcomes, c)
             proof["min_z"] = self.min_z

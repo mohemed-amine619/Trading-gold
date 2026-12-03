@@ -223,7 +223,7 @@ _STRATEGY_FORM_KEYS = frozenset({"trend_enabled", "trend_fast_ma", "trend_slow_m
 _SCALP_KEYS = ("scalp_strategies", "scalp_horizon", "scalp_check_bars", "scalp_min_calls",
                "scalp_min_edge", "scalp_min_z", "scalp_valid_bars", "scalp_open_hour",
                "scalp_auto_z", "scalp_server_utc_offset", "scalp_walkforward_folds",
-               "scalp_regime_filter")
+               "scalp_regime_filter", "scalp_require_proof")
 
 # Pause on one direction after a losing trade. Without the import the bot trades
 # as before (no pause).
@@ -791,6 +791,10 @@ CONFIG = {
     # Raise the significance bar with the number of strategies tested at once
     # (Bonferroni): ~3.5 sigma for the full catalogue instead of 2.7 for seven.
     "scalp_auto_z":            os.getenv("SCALP_AUTO_Z", "true").lower() in ("1", "true", "yes"),
+    # Proof gate. false = every library strategy votes directly on its live
+    # signal, with no historical edge check. Off by default: this is the only
+    # filter standing between 100+ unproven signals and a real order.
+    "scalp_require_proof":     os.getenv("SCALP_REQUIRE_PROOF", "true").lower() in ("1", "true", "yes"),
     # Hours the broker/data clock is ahead of UTC, for the New York session
     # strategies (ICT kill zones, opens, macros). Exness server time = UTC = 0.
     "scalp_server_utc_offset": float(os.getenv("SCALP_SERVER_UTC_OFFSET", "0")),
@@ -2592,6 +2596,12 @@ def _score_direction(ai_direction: int, ai_conf: float,
             scalp_w = min(scalp_w, 40.0)
             # Floor at minimum weight
             scalp_w = max(scalp_w, 5.0)
+            if base_weight <= 0:
+                # scalp_weight=0 means "component off", not "minimum weight":
+                # it must contribute no points and must not renormalise the
+                # other components. (The auto-weight floor above used to turn
+                # an explicit 0 into 5 pts.)
+                scalp_w, scalp_share = 0.0, None
     nn_w = 0.0
     if (nn is not None and getattr(nn, "direction", 0) != 0 and cfg.get("nn_enabled", True)):
         nn_w = max(0.0, float(cfg.get("nn_weight", 15.0)))
@@ -3480,6 +3490,15 @@ class StandaloneAIBot:
         self._week_key = st.week_key
         self._week_start_equity = float(st.week_start_equity or 0.0)
         self._halt_reason = st.halted_reason
+        if self._halt_reason and self._dd_caps_disabled():
+            # Drawdown is switched off (all caps 0), so a halt saved while a
+            # cap existed must not survive the restart. Persisting happens on
+            # the next risk-state write; dropping it here unblocks entries
+            # immediately, which is the whole point of the off-switch.
+            logger.warning(
+                "[%s] dropping restored halt %r: all drawdown caps are 0 (disabled)",
+                self.cfg.get("symbol"), self._halt_reason)
+            self._halt_reason = None
         self._last_balance_deal_ts = st.last_balance_deal_ts
 
         logger.info(
@@ -3506,11 +3525,31 @@ class StandaloneAIBot:
         self._persist_risk_state()
         logger.warning("Risk halt reset (was: %s) by %s", previous or "-", reason or "operator")
 
+    def _dd_caps_disabled(self) -> bool:
+        """True when every drawdown ceiling is 0 (the supported "off" switch).
+
+        With all three caps at 0 there is no drawdown feature left to run: no
+        cap can fire, no position is flattened, no entry is blocked. A halt
+        persisted by an earlier run is stale config, not a live condition.
+
+        A missing or malformed value is never read as "off": it falls back to
+        the safe default, and the caller keeps the ceiling active.
+        """
+        try:
+            return (
+                float(self.cfg.get("max_daily_dd", 0.03)) <= 0
+                and float(self.cfg.get("max_weekly_dd", 0.08)) <= 0
+                and float(self.cfg.get("max_total_dd", 0.20)) <= 0
+            )
+        except (TypeError, ValueError):
+            return False
+
     def _hard_drawdown_reason(self, equity: float) -> Optional[str]:
         """Weekly / peak-to-trough ceilings.
 
         These are *hard* stops: they flatten and require a manual reset, which
-        is why they are separate from the softer daily ladder.
+        is why they are separate from the softer daily ladder. A cap of 0
+        disables its ceiling outright.
         """
         if equity <= 0:
             return None
@@ -3526,10 +3565,32 @@ class StandaloneAIBot:
         if equity > self._peak_equity:
             self._peak_equity = equity
 
+        weekly_cap = float(self.cfg.get("max_weekly_dd", 0.08))
+        total_cap = float(self.cfg.get("max_total_dd", 0.20))
+
+        # A stored halt whose ceiling has since been switched off (cap <= 0)
+        # is stale by definition. Without this, MAX_WEEKLY_DD=0 left a restored
+        # "weekly DD ..." halt in place forever: the re-check below is skipped
+        # when the cap is 0, and the halt only self-cleared on a week rollover.
+        if self._halt_reason:
+            halted = str(self._halt_reason)
+            stale = (
+                (halted.startswith("weekly") and weekly_cap <= 0)
+                or (halted.startswith("total") and total_cap <= 0)
+            )
+            if stale:
+                logger.warning(
+                    "[%s] clearing stale halt %r: that drawdown cap is 0 (disabled)",
+                    self.cfg.get("symbol"), halted)
+                self._halt_reason = None
+                self._persist_risk_state()
+
+        if self._dd_caps_disabled():
+            return None
+
         if self._halt_reason and not self._halt_reason.startswith("weekly"):
             return self._halt_reason
 
-        weekly_cap = float(self.cfg.get("max_weekly_dd", 0.08))
         if self._week_start_equity > 0 and weekly_cap > 0:
             wdd = (self._week_start_equity - equity) / self._week_start_equity
             if wdd >= weekly_cap:
@@ -3539,7 +3600,6 @@ class StandaloneAIBot:
                 self._persist_risk_state()
                 return self._halt_reason
 
-        total_cap = float(self.cfg.get("max_total_dd", 0.20))
         if self._peak_equity > 0 and total_cap > 0:
             tdd = (self._peak_equity - equity) / self._peak_equity
             if tdd >= total_cap:
@@ -3642,7 +3702,12 @@ class StandaloneAIBot:
         the positions already open. ``_daily_dd_ok`` owns the hard rungs.
         """
         if self._halt_reason:
-            return False, 0.0, self._halt_reason
+            if not self._dd_caps_disabled():
+                return False, 0.0, self._halt_reason
+            # All drawdown caps are 0: a halt left over from an earlier config
+            # must not block entries. Clear it here too, so a direct call to
+            # _entry_gate (bypassing _daily_dd_ok) cannot stay stuck.
+            self._halt_reason = None
 
         unreadable = getattr(self, "_state_unreadable", None)
         if unreadable:
@@ -3965,12 +4030,17 @@ class StandaloneAIBot:
                     open_hour=int(self.cfg["scalp_open_hour"]),
                     walkforward_folds=int(self.cfg.get("scalp_walkforward_folds", 1)),
                     auto_z=bool(self.cfg.get("scalp_auto_z", True)),
+                    require_proof=bool(self.cfg.get("scalp_require_proof", True)),
                     server_utc_offset=float(self.cfg.get("scalp_server_utc_offset", 0.0) or 0.0),
                     events=events))
                 self._scalp_key = key
                 logger.info("[%s] Strategy library: %d strategies under test, significance %.2f sigma",
                             self.cfg.get("symbol"), len(self._scalp_engine.names),
                             self._scalp_engine.min_z)
+                if not self._scalp_engine.cfg.require_proof:
+                    logger.warning("[%s] Strategy proof gate DISABLED (SCALP_REQUIRE_PROOF=false): "
+                                   "every library signal votes directly, no historical edge check",
+                                   self.cfg.get("symbol"))
             result = self._scalp_engine.evaluate(m15p)
             # Persist the proof report for offline review
             try:
