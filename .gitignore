@@ -53,6 +53,8 @@ secrets.json
 *.p12
 .env
 .env.*
+# The template is safe (no secrets) and must stay tracked.
+!.env.example
 
 # -----------------------------------------------------------------------------
 # Logs & runtime data
