@@ -2,6 +2,10 @@
 
 How the platform is put together on Windows 11, and why.
 
+> **Note.** The data-flow diagram below shows the modular `core/` pipeline,
+> which is **not** what the live bot runs — `run.py` is the production path.
+> See [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md) §1.2 and §2.
+
 ---
 
 ## 1. Why Windows-native

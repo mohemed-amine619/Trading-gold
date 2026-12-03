@@ -101,6 +101,7 @@ All under `scripts/windows/`:
 
 | Document | Covers |
 |---|---|
+| [docs/TECHNICAL_DOCUMENTATION.md](docs/TECHNICAL_DOCUMENTATION.md) | **Start here.** Code-verified technical and architecture reference: live bot, `core/`, APIs, config, data, security, known defects |
 | [docs/WINDOWS_INSTALLATION.md](docs/WINDOWS_INSTALLATION.md) | Step-by-step installation |
 | [docs/WINDOWS_ARCHITECTURE.md](docs/WINDOWS_ARCHITECTURE.md) | Components and data flow |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Every environment variable |

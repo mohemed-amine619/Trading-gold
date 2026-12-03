@@ -1,5 +1,9 @@
 # ARCHITECTURE.md — AI Trading Platform
 
+> **Superseded.** This file describes the *intended* platform and is not
+> current state. For the architecture as implemented, see
+> [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md).
+
 ## 1. Current State Assessment
 
 ### What Exists

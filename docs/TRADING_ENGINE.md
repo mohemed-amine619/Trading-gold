@@ -1,5 +1,9 @@
 # Trading Engine — Comprehensive Technical Documentation
 
+> **Superseded.** Last updated 2026-10-08 and no longer matches the code.
+> See [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md) for the
+> code-verified reference.
+
 > **Project:** Trading-Gold Algorithmic Trading System  
 > **Scope:** MetaTrader 5 (MT5) Integration, Signal Pipeline, Order Lifecycle, Risk Management  
 > **Audience:** Developers, Quants, DevOps Engineers  
