@@ -1,8 +1,14 @@
 # Strategy library
 
-All 151 strategies from the brief, and what each one became in the code.
-Generated from `core/strategy/library/__init__.py` (`CATALOGUE`); the tests in
-`tests/unit/test_strategy_library.py` check that this list and the code agree.
+All 151 strategies from the brief, plus 25 added later, and what each one became
+in the code. Generated from `core/strategy/library/__init__.py` (`CATALOGUE`); the
+tests in `tests/unit/test_strategy_library.py` check that this list and the code
+agree.
+
+That is **143 registered generators** in total: 131 in the library plus the 12
+classic scalping rules. The 25 additions are grouped as `extended` and are built
+on the shared indicator primitives in `core/strategy/library/_indicators.py`
+(see §11).
 
 ## How a strategy gets to trade
 
@@ -13,7 +19,7 @@ Generated from `core/strategy/library/__init__.py` (`CATALOGUE`); the tests in
    bars, its calls must win more than they lose against a ±1 ATR first-touch barrier,
    over at least `SCALP_MIN_CALLS` independent calls, by a significance of `min_z`.
 3. With `SCALP_AUTO_Z=true` (default) `min_z` rises with the number of strategies
-   tested at once: 2.7σ for the original set, **3.52σ for all 118**.
+   tested at once: 2.7σ for the original set, **3.57σ for all 143**.
    Measured on 40 random walks: one walk produced one false "proven" strategy (≈ 2.5%
    expected by design).
 4. Proven strategies with a live signal feed the existing scalping score component
@@ -24,7 +30,7 @@ Generated from `core/strategy/library/__init__.py` (`CATALOGUE`); the tests in
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SCALP_STRATEGIES` | `all` | names, aliases or groups: `all`, `classic`, `price_action`, `smc`, `ict`, `indicators`, `scalping`, `daytrading`, `swing`, `quant`, `volume`, `events` |
+| `SCALP_STRATEGIES` | `all` | names, aliases or groups: `all`, `classic`, `price_action`, `smc`, `ict`, `indicators`, `scalping`, `daytrading`, `swing`, `quant`, `volume`, `events`, `extended` |
 | `SCALP_AUTO_Z` | `true` | raise the significance bar for the number of strategies |
 | `SCALP_SERVER_UTC_OFFSET` | `0` | hours the broker chart clock is ahead of UTC (Exness = 0) for New York session times |
 | `SCALP_CHECK_BARS` | `900` | bars replayed to prove a strategy |
@@ -44,14 +50,14 @@ offline first:
 
 ## Strategies in the analysis
 
-Every implemented strategy (118 for `all`) now appears in the analysis in three layers.
+Every implemented strategy (143 for `all`) now appears in the analysis in three layers.
 **A panel reading is information, not a trade signal.**
 
 1. **Strategy panel** (`core/strategy/panel.py`, `STRATEGY_PANEL_ENABLED=true`). Once per new
    M15 bar, in a background thread, the bot reads every strategy on M15, H1 and H4: the
    call on the newest closed bar, bars since the last call, independent calls in the replay
    window, their edge under the ±1 ATR first-barrier rule, `z = edge·√calls`, and whether
-   it clears the proof bar *for all strategies on the panel* (Bonferroni over 118 ≈ 3.52σ,
+   it clears the proof bar *for all strategies on the panel* (Bonferroni over 143 ≈ 3.57σ,
    stricter than the live vote's bar, which only counts `SCALP_STRATEGIES`). Also long /
    short / flat counts, breadth, and counts per category. Output: one log line per
    timeframe, `data/strategy_panel_<symbol>.json`, `GET /api/strategies`, the
@@ -300,3 +306,42 @@ does not provide (listed instead of faked).
 | Economic Calendar Trading | signal | `news_breakout` | News breakout: any high-impact release, first close beyond the pre-release hour. |
 | Sentiment Analysis | unavailable | — | needs a sentiment data source; not connected |
 | Geopolitical Event Trading | unavailable | — | events are not scheduled; needs a news feed and judgement |
+
+### 11. Extended (added after the brief)
+
+Built on the shared, causal indicator primitives in
+`core/strategy/library/_indicators.py` (~35 functions: MACD, stochastic, CCI,
+Williams %R, MFI, OBV/ADL/CMF, Aroon, KAMA, HMA, VWMA, TRIX, regression,
+Donchian/Keltner, %B/bandwidth, squeeze, z-score, choppiness, Elder Ray, ...).
+The primitives are unit-tested for causality, bounds and known values in
+`tests/unit/test_indicator_functions.py`. These are textbook rules, not tuned
+parameters: whether any has an edge is left to the proof gate, which they cannot
+bypass.
+
+| Strategy | Kind | Code name | How it is implemented |
+|---|---|---|---|
+| MACD Trend Cross | signal | `macd_signal` | MACD cross above/below zero |
+| MACD Zero Line | signal | `macd_zero` | trend flip at the zero line |
+| Stochastic %K / %D | signal | `stoch_kd` | slow stochastic, extremes only |
+| Commodity Channel Index | signal | `cci_reversal` | CCI ±100 re-entry |
+| Williams %R | signal | `williams_r` | −80 / −20 re-entry |
+| Money Flow Index | signal | `mfi` | volume-weighted RSI extremes |
+| Stochastic RSI | signal | `stoch_rsi` | %K/%D cross inside extremes |
+| Rate of Change | signal | `roc_zero` | ROC crosses zero |
+| Ultimate Oscillator | signal | `ultimate` | three-horizon momentum |
+| Hull Moving Average | signal | `hma_trend` | price vs HMA + slope |
+| Kaufman Adaptive MA | signal | `kama_trend` | price vs KAMA + slope |
+| Volume-Weighted MA | signal | `vwma_cross` | price vs VWMA |
+| TRIX | signal | `trix` | triple-EMA rate of change |
+| Aroon | signal | `aroon_trend` | Aroon up/down vs 70/30 |
+| Donchian Midline | signal | `donchian_mid` | price vs channel midpoint |
+| Linear Regression Break | signal | `linreg_break` | price vs fitted line + slope |
+| Efficiency Ratio Trend | signal | `er_trend` | low-noise move through EMA20 |
+| Bollinger %B | signal | `percent_b` | band re-entry at 0.05 / 0.95 |
+| TTM Squeeze Release | signal | `squeeze_fire` | squeeze, then band break |
+| Choppiness Breakout | signal | `chop_break` | Donchian break only while trending |
+| Z-Score Reversion | signal | `zscore_rev` | 2.5σ stretch, then back inside |
+| On-Balance Volume Trend | signal | `obv_trend` | OBV vs its EMA20, price filter |
+| Chaikin Money Flow | signal | `cmf_flow` | CMF crosses zero |
+| Force Index | signal | `force_zero` | smoothed force index crosses zero |
+| Elder Ray | signal | `elder_ray` | bull/bear power around the EMA |

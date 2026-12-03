@@ -971,8 +971,8 @@ records `reason: "proof gate disabled (require_proof=false)"`, and a WARNING
 is logged at engine build time. Default is `true`: unproven signals still add
 no score points, as before.
 
-This exists because the full library runs 118 strategies at once; Bonferroni
-auto-Z raises the bar to ~3.52 sigma, so `proven: none` was the normal state.
+This exists because the full library runs 143 strategies at once; Bonferroni
+auto-Z raises the bar to ~3.57 sigma, so `proven: none` was the normal state.
 It is a deliberate bypass of the only statistical filter on those signals:
 expect far more entries, mostly from untested rules. Use paper mode first.
 The bypass votes carry `edge=0`, so the auto-weight edge bonus stays at zero;
@@ -981,6 +981,28 @@ the component still uses the configured `scalp_weight` (15 pts by default).
 Wiring: `ScalpConfig.require_proof` (`core/strategy/scalp.py`), `_SCALP_KEYS`
 and `CONFIG` (`run.py`), `core/config/schema.py`. Pinned by
 `tests/unit/test_scalp_integration.py::TestProofBypass`.
+
+## 4.3 SHARED INDICATORS + EXTENDED STRATEGIES (2026-12-03)
+
+`core/strategy/library/_indicators.py` holds ~35 causal indicator primitives
+(true range/ATR, choppiness, efficiency ratio, stochastic %K/%D, stochastic RSI,
+Williams %R, CCI, Ultimate Oscillator, ROC, momentum, MACD, Aroon, KAMA, HMA,
+VWMA, TRIX, trailing regression, Donchian/Keltner, %B/bandwidth, TTM squeeze,
+z-score, OBV/ADL/CMF/Chaikin, MFI, force index, Elder Ray). They are maths only;
+no strategy logic and no scoring.
+
+`core/strategy/library/oscillators.py` adds 25 signal generators on top of them
+under the new `extended` catalogue group. This takes the library from 106 to
+**131 generators** and, with the 12 classic rules, **143 strategies** in `all`.
+The catalogue stays at the brief's 151 entries plus 25 `extended` entries; the
+catalogue test asserts the brief counts separately so the original list is not
+rewritten.
+
+Every primitive is tested for causality (truncated replay and dirty-future
+replay), bounds and known values in `tests/unit/test_indicator_functions.py`.
+The `zscore_rev`, `percent_b`, `elder_ray` and `macd_signal` rules were adjusted
+during implementation so no new generator is a byte-identical copy of an
+existing one.
 
 ## 5. NEXT TASKS (prioritized)
 1. **Build the Windows MT5 bridge** per `docs/MT5_WINDOWS_BRIDGE.md`, starting read-only (endpoints 1–11), defaulting to no order submission. **Blocked on VM console access.**

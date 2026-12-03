@@ -9,7 +9,7 @@ Read `AGENTS.md`, `docs/STRATEGY_LIBRARY.md`, `docs/ARCHITECTURE.md` and `docs/A
 
 ## Goal
 
-Today the 151-entry strategy catalogue (`core/strategy/library/`: 151 named entries → 118 distinct generators via aliases, 14 entries unavailable) is used in **one** place only: the scalp vote in `run.py`
+Today the 176-entry strategy catalogue (`core/strategy/library/`: 151 named entries from the brief + 25 `extended` additions → 143 distinct generators via aliases, 14 entries unavailable) is used in **one** place only: the scalp vote in `run.py`
 (`ScalpEngine.evaluate` → `scalp_support` → up to `SCALP_WEIGHT` points in `_score_direction`), and only for the strategies listed in `SCALP_STRATEGIES`
 that pass the proof gate. A year-long evaluation on XAUUSDm M15 (2025-11-25 → 2026-11-25, results in `data/history/scalp_eval_M15_2026-11-25.csv`)
 found **no strategy significant after multiple-testing correction** (best train z = 2.17 vs 3.52 required; train/holdout z correlation 0.22).
@@ -120,7 +120,7 @@ It must run on `data/history/XAUUSDm_M15.csv` (23 625 bars) in under 10 minutes 
 
 ## Tests (add under `tests/unit/`)
 
-- `test_strategy_panel.py`: panel on synthetic data has one reading per distinct generator (118 for `all`) plus one `available=False` reading per unavailable catalogue entry, counts sum correctly,
+- `test_strategy_panel.py`: panel on synthetic data has one reading per distinct generator (143 for `all`) plus one `available=False` reading per unavailable catalogue entry, counts sum correctly,
   breadth in [-1, 1], a raising generator becomes `error` without breaking the panel, `to_dict()` is JSON-serialisable.
 - `test_strategy_causality.py`: for every available strategy, `sig` on `df.iloc[:t+1]` equals `sig_full[:t+1]` at 5 random cut points
   (use the existing `with_news_spikes` fixture data so event strategies fire).

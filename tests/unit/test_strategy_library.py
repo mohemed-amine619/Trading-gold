@@ -5,7 +5,7 @@ What must hold for EVERY library strategy:
 * no look-ahead: the signal on bar t is the same whether or not later bars exist,
   and garbage after t changes nothing up to t;
 * it actually fires on realistic-shaped data (so the look-ahead test proves something);
-* through the engine, with all ~118 strategies tested at once, random walks almost
+* through the engine, with all ~143 strategies tested at once, random walks almost
   never produce a "proven" strategy (the multiple-testing bar rises with the count).
 
 Plus: the catalogue covers every name in the brief, group tokens / aliases resolve,
@@ -168,8 +168,15 @@ BRIEF_COUNTS = {"price_action": 16, "smc": 21, "ict": 12, "indicators": 20, "sca
 
 class TestCatalogue:
     def test_every_name_in_the_brief_is_accounted_for(self):
-        counts = {c: sum(e.category == c for e in CATALOGUE) for c in CATEGORIES}
-        assert counts == BRIEF_COUNTS and len(CATALOGUE) == 151
+        counts = {c: sum(e.category == c for e in CATALOGUE) for c in BRIEF_COUNTS}
+        assert counts == BRIEF_COUNTS
+        assert sum(BRIEF_COUNTS.values()) == 151
+        # Additions beyond the brief live in their own category and are counted
+        # separately, so the brief's 151 entries stay honest.
+        assert set(CATEGORIES) == set(BRIEF_COUNTS) | {"extended"}
+        extended = [e for e in CATALOGUE if e.category == "extended"]
+        assert len(CATALOGUE) == 151 + len(extended)
+        assert len(extended) == len(resolve(["extended"]))
 
     def test_every_signal_entry_points_at_a_real_generator(self):
         for e in CATALOGUE:
@@ -201,6 +208,7 @@ class TestEngine:
     def test_the_bar_rises_with_the_number_of_strategies(self):
         assert required_z(7, 0.0) == pytest.approx(2.69, abs=0.01)
         assert required_z(118, 2.7) > 3.4
+        assert required_z(143, 2.7) > required_z(118, 2.7)
         assert required_z(1, 2.7) == 2.7
 
     def test_auto_z_is_applied_and_reported(self):

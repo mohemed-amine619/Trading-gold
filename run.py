@@ -778,7 +778,7 @@ CONFIG = {
     # "all" = the full catalogue (core/strategy/library: price action, SMC/ICT,
     # sessions, indicators, patterns, volume proxies, news) + the original twelve.
     # Group tokens: classic, price_action, smc, ict, indicators, scalping,
-    # daytrading, swing, quant, volume, events. Each still votes only once proven.
+    # daytrading, swing, quant, volume, events, extended. Each still votes only once proven.
     "scalp_strategies":        os.getenv("SCALP_STRATEGIES", "all"),
     "scalp_horizon":           int(os.getenv("SCALP_HORIZON", "12")),
     "scalp_check_bars":        int(os.getenv("SCALP_CHECK_BARS", "900")),
