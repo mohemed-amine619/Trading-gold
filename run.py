@@ -4034,10 +4034,13 @@ class StandaloneAIBot:
                     server_utc_offset=float(self.cfg.get("scalp_server_utc_offset", 0.0) or 0.0),
                     events=events))
                 self._scalp_key = key
-                logger.info("[%s] Strategy library: %d strategies under test, significance %.2f sigma",
-                            self.cfg.get("symbol"), len(self._scalp_engine.names),
-                            self._scalp_engine.min_z)
-                if not self._scalp_engine.cfg.require_proof:
+                n_strats = len(self._scalp_engine.names)
+                if self._scalp_engine.cfg.require_proof:
+                    logger.info("[%s] Strategy library: %d strategies under test (proof gate ON), significance %.2f sigma",
+                                self.cfg.get("symbol"), n_strats, self._scalp_engine.min_z)
+                else:
+                    logger.info("[%s] Strategy library: %d strategies loaded (proof gate OFF, all vote directly), auto-z significance %.2f sigma",
+                                self.cfg.get("symbol"), n_strats, self._scalp_engine.min_z)
                     logger.warning("[%s] Strategy proof gate DISABLED (SCALP_REQUIRE_PROOF=false): "
                                    "every library signal votes directly, no historical edge check",
                                    self.cfg.get("symbol"))
