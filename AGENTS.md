@@ -97,7 +97,7 @@ Treat these as blockers for any live-trading work, not trivia:
 
 ## Strategy library
 
-`core/strategy/library/` holds ~131 causal signal generators (price action,
+`core/strategy/library/` holds ~106 causal signal generators (price action,
 SMC/ICT, sessions, indicators, chart patterns, tick-volume proxies, news) that the
 scalping engine (`core/strategy/scalp.py`) runs through its proof gate next to the
 original twelve. `SCALP_STRATEGIES=all` is the default; `SCALP_AUTO_Z=true` raises

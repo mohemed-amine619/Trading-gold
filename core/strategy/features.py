@@ -13,7 +13,7 @@ Two shapes:
   ``strat_breadth`` and one ``cat_<category>_net`` per category that has strategies — 13 columns, cheap
   to learn from a few thousand rows;
 * full: the compact block plus one int8 column ``strat_<name>`` per strategy
-  (143 for ``all``), and optionally ``strat_<name>_age`` (bars since the last
+  (118 for ``all``), and optionally ``strat_<name>_age`` (bars since the last
   call, capped at 48).
 """
 

@@ -410,7 +410,7 @@ _add(_p("scalp_weight", "Scalping weight (pts)", "Strategies", "float", 15.0, 0.
         env="SCALP_WEIGHT"))
 _add(_p("scalp_strategies", "Strategies in use", "Strategies", "str",
         "all", env="SCALP_STRATEGIES",
-        help="Comma-separated names or groups. Groups: all, classic, price_action, smc, ict, indicators, scalping, daytrading, swing, quant, volume, events, extended. See docs/STRATEGY_LIBRARY.md for every name. More strategies raise the significance bar (see auto significance)."))
+        help="Comma-separated names or groups. Groups: all, classic, price_action, smc, ict, indicators, scalping, daytrading, swing, quant, volume, events. See docs/STRATEGY_LIBRARY.md for every name. More strategies raise the significance bar (see auto significance)."))
 _add(_p("scalp_horizon", "Scalping: outcome horizon (bars)", "Strategies", "int", 12, 3, 48, 1,
         env="SCALP_HORIZON"))
 _add(_p("scalp_check_bars", "Scalping: bars replayed to prove a strategy", "Strategies", "int", 900, 200, 4000, 50,

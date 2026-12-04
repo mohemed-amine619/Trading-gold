@@ -27,15 +27,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from core.strategy.library import (
-    events, indicators, oscillators, patterns, price_action, sessions, smc, volume,
-)
+from core.strategy.library import events, indicators, patterns, price_action, sessions, smc, volume
 
 CLASSIC = ("orb", "vwap_fade", "squeeze", "rsi2", "burst", "ema_pullback", "sweep",
            "breakout", "pinbar", "macd_cross", "stoch_cross", "inside_break")
 
 LIBRARY_GENERATORS: Dict[str, object] = {}
-for _mod in (price_action, smc, sessions, indicators, patterns, volume, events, oscillators):
+for _mod in (price_action, smc, sessions, indicators, patterns, volume, events):
     for _name, _fn in _mod.GENERATORS.items():
         if _name in LIBRARY_GENERATORS or _name in CLASSIC:   # pragma: no cover - guard
             raise RuntimeError(f"duplicate strategy name: {_name}")
@@ -231,40 +229,10 @@ CATALOGUE: Tuple[Entry, ...] = (
     _e("events", "Sentiment Analysis", "unavailable", None, "needs a sentiment data source; not connected"),
     _e("events", "Geopolitical Event Trading", "unavailable", None,
        "events are not scheduled; needs a news feed and judgement"),
-
-    # 11. extended — additions beyond the original brief, built on the shared
-    #     indicator primitives in ``_indicators.py``. Catalogue entries exist so
-    #     every registered generator stays reachable from the catalogue.
-    _e("extended", "MACD Trend Cross", "signal", "macd_signal", "MACD cross above/below zero"),
-    _e("extended", "MACD Zero Line", "signal", "macd_zero", "trend flip at the zero line"),
-    _e("extended", "Stochastic %K / %D", "signal", "stoch_kd", "slow stochastic, extremes only"),
-    _e("extended", "Commodity Channel Index", "signal", "cci_reversal", "CCI ±100 re-entry"),
-    _e("extended", "Williams %R", "signal", "williams_r", "−80 / −20 re-entry"),
-    _e("extended", "Money Flow Index", "signal", "mfi", "volume-weighted RSI extremes"),
-    _e("extended", "Stochastic RSI", "signal", "stoch_rsi", "%K/%D cross inside extremes"),
-    _e("extended", "Rate of Change", "signal", "roc_zero", "ROC crosses zero"),
-    _e("extended", "Ultimate Oscillator", "signal", "ultimate", "three-horizon momentum"),
-    _e("extended", "Hull Moving Average", "signal", "hma_trend", "price vs HMA + slope"),
-    _e("extended", "Kaufman Adaptive MA", "signal", "kama_trend", "price vs KAMA + slope"),
-    _e("extended", "Volume-Weighted MA", "signal", "vwma_cross", "price vs VWMA"),
-    _e("extended", "TRIX", "signal", "trix", "triple-EMA rate of change"),
-    _e("extended", "Aroon", "signal", "aroon_trend", "Aroon up/down vs 70/30"),
-    _e("extended", "Donchian Midline", "signal", "donchian_mid", "price vs channel midpoint"),
-    _e("extended", "Linear Regression Break", "signal", "linreg_break", "price vs fitted line + slope"),
-    _e("extended", "Efficiency Ratio Trend", "signal", "er_trend", "low-noise move through EMA20"),
-    _e("extended", "Bollinger %B", "signal", "percent_b", "band re-entry at 0.05 / 0.95"),
-    _e("extended", "TTM Squeeze Release", "signal", "squeeze_fire", "squeeze, then band break"),
-    _e("extended", "Choppiness Breakout", "signal", "chop_break", "Donchian break only while trending"),
-    _e("extended", "Z-Score Reversion", "signal", "zscore_rev", "2.5σ stretch, then back inside"),
-    _e("extended", "On-Balance Volume Trend", "signal", "obv_trend", "OBV vs its EMA20, price filter"),
-    _e("extended", "Chaikin Money Flow", "signal", "cmf_flow", "CMF crosses zero"),
-    _e("extended", "Force Index", "signal", "force_zero", "smoothed force index crosses zero"),
-    _e("extended", "Elder Ray", "signal", "elder_ray", "bull/bear power around the EMA"),
 )
 
 CATEGORIES: Tuple[str, ...] = ("price_action", "smc", "ict", "indicators", "scalping",
-                               "daytrading", "swing", "quant", "volume", "events",
-                               "extended")
+                               "daytrading", "swing", "quant", "volume", "events")
 
 
 def _slug(text: str) -> str:
